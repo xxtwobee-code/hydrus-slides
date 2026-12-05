@@ -496,7 +496,8 @@ class ClientOptions( HydrusSerialisable.SerialisableBase ):
         self._dictionary[ 'integers' ] = {
             'notebook_tab_alignment' : CC.DIRECTION_UP,
             'slideshow_bookmark_start_mode' : 0, # 0 = off, 1 = first bookmark, 2 = random bookmark
-            'slideshow_tag_mark_start_mode' : 0, # 0 = off, 1 = a tag mark matching the search
+            'slideshow_tag_mark_start_mode' : 0, # old option, only used to work out slideshow_marks_to_follow if that is unset
+            'slideshow_marks_to_follow' : -1, # -1 = not chosen yet, 0 = none, 1 = bookmarks, 2 = tag marks, 3 = both
             'video_buffer_size' : 96 * 1024 * 1024,
             'related_tags_search_1_duration_ms' : 250,
             'related_tags_search_2_duration_ms' : 2000,
@@ -723,6 +724,7 @@ class ClientOptions( HydrusSerialisable.SerialisableBase ):
             'app_display_name' : 'hydrus client',
             'slideshow_bookmarks_note_name' : 'bookmarks',
             'slideshow_tag_marks_note_name' : 'tag marks',
+            'tag_descriptions_json' : '{}', # personal edit: { tag : description }, see ClientTagDescriptions
             'namespace_connector' : ':',
             'sibling_connector' : ' \u2192 ',
             'or_connector' : ' OR ',

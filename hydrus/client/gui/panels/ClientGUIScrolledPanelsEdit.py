@@ -928,11 +928,29 @@ class EditFileNotesPanel( CAC.ApplicationCommandProcessorMixin, ClientGUIScrolle
         
         index_to_select = 0
         
+        # personal edit: there is always a tag marks tab, even on a file with no tag marks, so you can type or tag them by hand.
+        # an empty one is not saved, so it does not create an empty note
+        tag_marks_note_name = CG.client_controller.new_options.GetString( 'slideshow_tag_marks_note_name' )
+        
+        add_empty_tag_marks_tab = tag_marks_note_name != '' and tag_marks_note_name not in names_to_notes
+        
         if len( names_to_notes ) == 0:
             
             self._AddNotePanel( 'notes', '' )
             
+            if add_empty_tag_marks_tab:
+                
+                self._AddNotePanel( tag_marks_note_name, '' )
+                
+            
         else:
+            
+            names_to_notes = dict( names_to_notes )
+            
+            if add_empty_tag_marks_tab:
+                
+                names_to_notes[ tag_marks_note_name ] = ''
+                
             
             names = sorted( names_to_notes.keys() )
             
@@ -945,7 +963,10 @@ class EditFileNotesPanel( CAC.ApplicationCommandProcessorMixin, ClientGUIScrolle
                 
                 note = names_to_notes[ name ]
                 
-                self._original_names.add( name )
+                if not ( add_empty_tag_marks_tab and name == tag_marks_note_name ):
+                    
+                    self._original_names.add( name )
+                    
                 
                 self._AddNotePanel( name, note )
                 

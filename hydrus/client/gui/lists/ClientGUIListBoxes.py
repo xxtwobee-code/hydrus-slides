@@ -23,6 +23,7 @@ from hydrus.client import ClientConstants as CC
 from hydrus.client import ClientGlobals as CG
 from hydrus.client import ClientLocation
 from hydrus.client import ClientSerialisable
+from hydrus.client import ClientTagDescriptions
 from hydrus.client import ClientServices
 from hydrus.client.gui import ClientGUIAsync
 from hydrus.client.gui import ClientGUICore as CGC
@@ -1975,6 +1976,13 @@ class ListBox( QW.QScrollArea ):
         raise HydrusExceptions.DataMissing()
         
     
+    def _GetTooltipTextAtY( self, y: int ) -> str | None:
+        
+        # personal edit: y is in the inner widget's own coordinates. return text to show a floating tooltip, or None to show nothing
+        
+        return None
+        
+    
     def _GetLogicalIndexUnderMouse( self, mouse_event ):
         
         positional_index = self._GetPositionalIndexUnderMouse( mouse_event )
@@ -2997,6 +3005,39 @@ class ListBox( QW.QScrollArea ):
             self._parent = parent
             
         
+        def event( self, event ):
+            
+            # personal edit: let the list box supply a floating tooltip for the row under the mouse
+            if event.type() == QC.QEvent.Type.ToolTip:
+                
+                try:
+                    
+                    tooltip_text = self._parent._GetTooltipTextAtY( event.pos().y() )
+                    
+                except Exception as e:
+                    
+                    tooltip_text = None
+                    
+                
+                if tooltip_text is None:
+                    
+                    QW.QToolTip.hideText()
+                    
+                    event.ignore()
+                    
+                else:
+                    
+                    QW.QToolTip.showText( event.globalPos(), ClientGUIFunctions.WrapToolTip( tooltip_text ), self )
+                    
+                    event.accept()
+                    
+                
+                return True
+                
+            
+            return super().event( event )
+            
+        
         def paintEvent( self, event ):
             
             try:
@@ -3222,6 +3263,52 @@ class ListBoxTags( ListBox ):
     
     tagsSelected = QC.Signal( set )
     can_spawn_new_windows = True
+    
+    def _GetTooltipTextAtY( self, y: int ) -> str | None:
+        
+        # personal edit: the description of a tag, but only when the row under the mouse is selected and it is the one and only tag selected.
+        # anything else shows nothing
+        
+        if len( self._selected_terms ) != 1:
+            
+            return None
+            
+        
+        text_height = self.fontMetrics().height()
+        
+        ( logical_index, positional_index ) = self._GetLogicalIndicesFromPositionalIndex( y // text_height )
+        
+        if logical_index is None:
+            
+            return None
+            
+        
+        term = self._GetTermFromLogicalIndex( logical_index )
+        
+        if term not in self._selected_terms:
+            
+            return None
+            
+        
+        selected_tags = set( self._GetTagsFromTerms( self._selected_terms ) )
+        
+        if len( selected_tags ) != 1:
+            
+            return None
+            
+        
+        ( tag, ) = selected_tags
+        
+        description = ClientTagDescriptions.GetDescription( tag )
+        
+        if description is None:
+            
+            # a tag shown as its sibling's ideal form can have had its description written on that form instead
+            description = ClientTagDescriptions.GetDescription( getattr( term, '_ideal_tag', None ) )
+            
+        
+        return description
+        
     
     def __init__( self, parent, *args, tag_display_type: int = ClientTags.TAG_DISPLAY_STORAGE, **kwargs ):
         

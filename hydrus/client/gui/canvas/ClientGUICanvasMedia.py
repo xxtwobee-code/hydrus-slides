@@ -1035,13 +1035,11 @@ class AnimationBar( QW.QWidget ):
             
         
         # bookmarks are orange and full height; tag marks are teal and only fill the bottom half, so the two can sit on top of each other
-        for ( marks, marker_colour, top, height ) in [
+        # a tag mark with no tags yet (a quick mark to come back to) is a paler grey-teal
+        for ( marks, group_colour, top, height ) in [
             ( self._bookmarks, QG.QColor( 235, 130, 20 ), 0, my_height ),
             ( self._tag_marks, QG.QColor( 30, 170, 170 ), my_height // 2, my_height - ( my_height // 2 ) )
         ]:
-            
-            span_colour = QG.QColor( marker_colour )
-            span_colour.setAlpha( 70 )
             
             marker_width = 2
             
@@ -1052,6 +1050,17 @@ class AnimationBar( QW.QWidget ):
                 if start_ms >= self._duration_ms:
                     
                     continue
+                    
+                
+                marker_colour = group_colour
+                
+                if len( mark ) > 2 and len( mark[ 2 ] ) == 0:
+                    
+                    marker_colour = QG.QColor( 150, 185, 185 )
+                    
+                
+                span_colour = QG.QColor( marker_colour )
+                span_colour.setAlpha( 70 )
                     
                 
                 start_x = self._GetXFromTimestamp( start_ms )
@@ -1102,7 +1111,14 @@ class AnimationBar( QW.QWidget ):
                 
                 if start_x - 4 <= x <= max( end_x, start_x + 4 ):
                     
-                    lines.append( label + ' ' + ClientSlideshowStartPoints.FormatTagMark( m.start_ms, m.length_ms, getattr( m, 'tags', () ) ) )
+                    if label == 'tag mark' and len( m.tags ) == 0:
+                        
+                        lines.append( 'tag mark (no tags yet, ignored by slideshows) ' + ClientSlideshowStartPoints.FormatTagMark( m.start_ms, m.length_ms ) )
+                        
+                    else:
+                        
+                        lines.append( label + ' ' + ClientSlideshowStartPoints.FormatTagMark( m.start_ms, m.length_ms, getattr( m, 'tags', () ) ) )
+                        
                     
                 
             

@@ -65,6 +65,7 @@ from hydrus.client.gui.exporting import ClientGUIExport
 from hydrus.client.gui.importing import ClientGUIImportFolders
 from hydrus.client.gui.media import ClientGUIMediaControls
 from hydrus.client.gui.metadata import ClientGUITagDisplayMaintenanceEdit
+from hydrus.client.gui import ClientGUITagDescriptions
 from hydrus.client.gui.metadata import ClientGUIManageTagParents
 from hydrus.client.gui.metadata import ClientGUIManageTagSiblings
 from hydrus.client.gui.metadata import ClientGUIMigrateTags
@@ -4043,6 +4044,10 @@ ATTACH "client.mappings.db" as external_mappings;'''
         
         ClientGUIMenus.AppendMenu( menu, submenu, 'advanced' )
         
+        ClientGUIMenus.AppendSeparator( menu )
+        
+        ClientGUIMenus.AppendMenuItem( menu, 'descriptions' + HC.UNICODE_ELLIPSIS, 'Write a note on what a tag means or does. Hover a selected tag in a tag list to see it.', self._ManageTagDescriptions )
+        
         #
         
         tag_display_maintenance_menu = ClientGUIMenus.GenerateMenu( menu )
@@ -5210,6 +5215,11 @@ ATTACH "client.mappings.db" as external_mappings;'''
                 self._controller.Write( 'tag_display_application', edited_master_service_keys_to_sibling_applicable_service_keys, edited_master_service_keys_to_parent_applicable_service_keys )
                 
             
+        
+    
+    def _ManageTagDescriptions( self ):
+        
+        ClientGUITagDescriptions.ManageTagDescriptions( self )
         
     
     def _ManageTagParents( self ):

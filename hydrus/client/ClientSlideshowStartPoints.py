@@ -34,6 +34,13 @@ _LEGACY_BOOKMARK_MODE_SEARCH_TAGS = 3 # an old saved option from when bookmarks 
 TAG_MARK_MODE_OFF = 0
 TAG_MARK_MODE_SEARCH = 1 # start at a random tag mark that matches the search; if none match, fall back to the bookmark/random rules
 
+# which kinds of marks a slideshow follows. these are bit flags: 1 = bookmarks, 2 = tag marks, 3 = both
+MARKS_TO_FOLLOW_UNSET = -1 # not chosen yet, so work it out from the older bookmark/tag mark mode options
+MARKS_TO_FOLLOW_NONE = 0
+MARKS_TO_FOLLOW_BOOKMARKS = 1
+MARKS_TO_FOLLOW_TAG_MARKS = 2
+MARKS_TO_FOLLOW_BOTH = 3
+
 Bookmark = collections.namedtuple( 'Bookmark', [ 'start_ms', 'length_ms' ] )
 TagMark = collections.namedtuple( 'TagMark', [ 'start_ms', 'length_ms', 'tags' ] )
 
@@ -244,10 +251,53 @@ def ParseBookmarks( text: str | None ) -> list:
 def ParseTagMarks( text: str | None ) -> list:
     """
     Returns sorted TagMark( start_ms, length_ms or None, tags ) tuples from the tag marks note.
-    An entry with no tags is not a tag mark and is skipped.
+    A tag mark with no tags is kept (it is a quick mark to come back to and tag later), but a slideshow never starts from it.
     """
     
-    return [ m for m in _ParseMarks( text ) if len( m.tags ) > 0 ]
+    return _ParseMarks( text )
+    
+
+def ResolveMarksToFollow( marks_to_follow: int, legacy_bookmark_mode: int, legacy_tag_mark_mode: int ) -> int:
+    """
+    The marks_to_follow option wins if it has been set. If not, work it out from the older separate bookmark and tag mark modes.
+    """
+    
+    if marks_to_follow in ( MARKS_TO_FOLLOW_NONE, MARKS_TO_FOLLOW_BOOKMARKS, MARKS_TO_FOLLOW_TAG_MARKS, MARKS_TO_FOLLOW_BOTH ):
+        
+        return marks_to_follow
+        
+    
+    result = MARKS_TO_FOLLOW_NONE
+    
+    if legacy_bookmark_mode in ( BOOKMARK_MODE_FIRST, BOOKMARK_MODE_RANDOM, _LEGACY_BOOKMARK_MODE_SEARCH_TAGS ):
+        
+        result |= MARKS_TO_FOLLOW_BOOKMARKS
+        
+    
+    if legacy_tag_mark_mode == TAG_MARK_MODE_SEARCH:
+        
+        result |= MARKS_TO_FOLLOW_TAG_MARKS
+        
+    
+    return result
+    
+
+def ResolveStartModes( marks_to_follow: int, bookmark_choice: int, legacy_tag_mark_mode: int = TAG_MARK_MODE_OFF ) -> tuple[ int, int ]:
+    """
+    Turns the marks_to_follow option and the 'first or random bookmark' choice into ( bookmark_mode, tag_mark_mode ) for ChooseStartPoint.
+    """
+    
+    marks_to_follow = ResolveMarksToFollow( marks_to_follow, bookmark_choice, legacy_tag_mark_mode )
+    
+    if bookmark_choice != BOOKMARK_MODE_FIRST:
+        
+        bookmark_choice = BOOKMARK_MODE_RANDOM
+        
+    
+    bookmark_mode = bookmark_choice if marks_to_follow & MARKS_TO_FOLLOW_BOOKMARKS else BOOKMARK_MODE_OFF
+    tag_mark_mode = TAG_MARK_MODE_SEARCH if marks_to_follow & MARKS_TO_FOLLOW_TAG_MARKS else TAG_MARK_MODE_OFF
+    
+    return ( bookmark_mode, tag_mark_mode )
     
 
 def ParseBookmarksMS( text: str | None ) -> list[ int ]:
@@ -406,12 +456,22 @@ def AddBookmarkToText( text: str | None, new_ms: int, merge_within_ms: int = 500
 
 def AddTagMarkToText( text: str | None, new_ms: int, tags, length_ms: int | None = None, merge_within_ms: int = 500 ) -> str:
     """
-    Returns the new note text with the tag mark added. A tag mark within merge_within_ms of the new one is replaced by it.
+    Returns the new note text with the tag mark added. A tag mark within merge_within_ms of the new one is replaced by it,
+    except that a quick mark with no tags never replaces a mark that is already there, so it cannot wipe out someone's tags.
     """
     
-    marks = [ m for m in _ParseMarks( text ) if abs( m.start_ms - new_ms ) > merge_within_ms ]
+    all_marks = _ParseMarks( text )
     
-    marks.append( TagMark( int( new_ms ), length_ms, tuple( tags ) ) )
+    tags = tuple( tags )
+    
+    if len( tags ) == 0 and any( abs( m.start_ms - new_ms ) <= merge_within_ms for m in all_marks ):
+        
+        return ', '.join( FormatTagMark( m.start_ms, m.length_ms, m.tags ) for m in all_marks )
+        
+    
+    marks = [ m for m in all_marks if abs( m.start_ms - new_ms ) > merge_within_ms ]
+    
+    marks.append( TagMark( int( new_ms ), length_ms, tags ) )
     
     marks.sort()
     
@@ -535,7 +595,7 @@ def ChooseTagMark(
     
     candidates = [
         m for m in tag_marks
-        if 0 <= m.start_ms < duration_ms and search_tag_matcher.TagMarkIsWanted( m ) and not search_tag_matcher.TagMarkIsExcluded( m )
+        if len( m.tags ) > 0 and 0 <= m.start_ms < duration_ms and search_tag_matcher.TagMarkIsWanted( m ) and not search_tag_matcher.TagMarkIsExcluded( m )
     ]
     
     if len( candidates ) == 0:

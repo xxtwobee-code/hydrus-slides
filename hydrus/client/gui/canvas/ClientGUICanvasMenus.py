@@ -62,33 +62,6 @@ def _AppendSlideshowStartPointsMenu( win: CAC.ApplicationCommandProcessorMixin, 
         'Videos at least {} long start at a random point.'
     )
     
-    ClientGUIMenus.AppendSeparator( menu )
-    
-    ClientGUIMenus.AppendMenuLabel( menu, 'bookmark start point:', no_copy = True )
-    
-    for ( mode, label, description ) in [
-        ( ClientSlideshowStartPoints.BOOKMARK_MODE_OFF, 'do not use bookmarks', 'Ignore bookmarks in this window.' ),
-        ( ClientSlideshowStartPoints.BOOKMARK_MODE_FIRST, 'start at the first bookmark', 'Videos with bookmarks start at their earliest one.' ),
-        ( ClientSlideshowStartPoints.BOOKMARK_MODE_RANDOM, 'start at a random bookmark', 'Videos with bookmarks start at a random one.' )
-    ]:
-        
-        # an old saved 'matching the search' mode now just means random
-        is_checked = bookmark_mode == mode or ( mode == ClientSlideshowStartPoints.BOOKMARK_MODE_RANDOM and bookmark_mode == 3 )
-        
-        ClientGUIMenus.AppendMenuCheckItem( menu, label, description, is_checked, win.ProcessApplicationCommand, CAC.ApplicationCommand.STATICCreateSimpleCommand( CAC.SIMPLE_SET_THISWINDOW_SLIDESHOW_BOOKMARK_START_MODE, mode ) )
-        
-    
-    ClientGUIMenus.AppendSeparator( menu )
-    
-    ClientGUIMenus.AppendMenuLabel( menu, 'tag mark start point:', no_copy = True )
-    
-    for ( mode, label, description ) in [
-        ( ClientSlideshowStartPoints.TAG_MARK_MODE_OFF, 'do not use tag marks', 'Ignore tag marks in this window.' ),
-        ( ClientSlideshowStartPoints.TAG_MARK_MODE_SEARCH, 'start at a tag mark matching the search', 'Videos start at a random tag mark that has a tag from the search this viewer came from, and play just that section (its own length, else the clip length). Videos with no matching tag mark use the bookmark/random rules above.' )
-    ]:
-        
-        ClientGUIMenus.AppendMenuCheckItem( menu, label, description, tag_mark_mode == mode, win.ProcessApplicationCommand, CAC.ApplicationCommand.STATICCreateSimpleCommand( CAC.SIMPLE_SET_THISWINDOW_SLIDESHOW_TAG_MARK_START_MODE, mode ) )
-        
     
 
 
@@ -160,6 +133,6 @@ def AppendSlideshowMenu( win: CAC.ApplicationCommandProcessorMixin, menu: QW.QMe
         
         _AppendSlideshowStartPointsMenu( win, start_points_menu, slideshow_start_settings )
         
-        ClientGUIMenus.AppendMenu( slideshow_menu, start_points_menu, 'bookmark/tag mark/random start points' )
+        ClientGUIMenus.AppendMenu( slideshow_menu, start_points_menu, 'clip length and random start' )
         
     

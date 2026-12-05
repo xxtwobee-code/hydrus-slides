@@ -1841,11 +1841,18 @@ class Canvas( CAC.ApplicationCommandProcessorMixin, QW.QWidget ):
         
         new_options = CG.client_controller.new_options
         
+        # one options-dialog choice says which marks to follow: no marks, bookmarks, tag marks or both
+        ( bookmark_mode, tag_mark_mode ) = ClientSlideshowStartPoints.ResolveStartModes(
+            new_options.GetInteger( 'slideshow_marks_to_follow' ),
+            new_options.GetInteger( 'slideshow_bookmark_start_mode' ),
+            new_options.GetInteger( 'slideshow_tag_mark_start_mode' )
+        )
+        
         return (
             new_options.GetNoneableInteger( 'slideshow_duration_media_max_play_seconds' ),
             new_options.GetNoneableInteger( 'slideshow_random_start_min_duration_seconds' ),
-            new_options.GetInteger( 'slideshow_bookmark_start_mode' ),
-            new_options.GetInteger( 'slideshow_tag_mark_start_mode' )
+            bookmark_mode,
+            tag_mark_mode
         )
         
     
@@ -4647,9 +4654,10 @@ class CanvasMediaListBrowser( CanvasMediaListNavigable ):
         job_status.FinishAndDismiss( 3 )
         
     
-    def _TagMarkCurrentMediaPosition( self ):
+    def _TagMarkCurrentMediaPosition( self, quick = False ):
         
-        # personal edit: ask for tags (and optionally a section length), then write a tag mark into the tag marks note
+        # personal edit: add a tag mark at the current position. the tags are optional: a mark with no tags is a place to come back to,
+        # and slideshows ignore it until it has some. quick = no questions at all.
         
         if self._current_media is None or not self._current_media.HasDuration():
             
@@ -4665,47 +4673,44 @@ class CanvasMediaListBrowser( CanvasMediaListNavigable ):
         
         pretty_time = ClientSlideshowStartPoints.FormatTimestampMS( timestamp_ms )
         
-        try:
-            
-            tags_text = ClientGUIDialogsQuick.EnterText( self, f'Tags for the tag mark at {pretty_time}, separated by commas. A slideshow uses this tag mark when one of these is in your search.', min_char_width = 48, title = 'Tag mark' )
-            
-        except HydrusExceptions.CancelledException:
-            
-            return
-            
-        
-        tags = ClientSlideshowStartPoints.ParseTagText( tags_text )
-        
-        if len( tags ) == 0:
-            
-            ClientGUIDialogsMessage.ShowWarning( self, 'A tag mark needs at least one tag!' )
-            
-            return
-            
-        
-        try:
-            
-            length_text = ClientGUIDialogsQuick.EnterText( self, f'How long is the section that starts at {pretty_time}? Enter seconds or m:ss. Leave blank to use the slideshow clip length.', allow_blank = True, min_char_width = 24, title = 'Tag mark length' )
-            
-        except HydrusExceptions.CancelledException:
-            
-            return
-            
-        
+        tags = []
         length_ms = None
         
-        if length_text.strip() != '':
+        if not quick:
             
-            length_s = ClientSlideshowStartPoints.ParseSingleDurationS( length_text )
-            
-            if length_s is None:
+            try:
                 
-                ClientGUIDialogsMessage.ShowWarning( self, 'Could not parse that length! Use seconds (90) or minutes:seconds (1:30).' )
+                tags_text = ClientGUIDialogsQuick.EnterText( self, f'Tags for the tag mark at {pretty_time}, separated by commas. A slideshow uses this tag mark when one of these is in your search. Leave blank to mark the spot and add tags later.', allow_blank = True, min_char_width = 48, title = 'Tag mark' )
+                
+            except HydrusExceptions.CancelledException:
                 
                 return
                 
             
-            length_ms = length_s * 1000
+            tags = ClientSlideshowStartPoints.ParseTagText( tags_text )
+            
+            try:
+                
+                length_text = ClientGUIDialogsQuick.EnterText( self, f'How long is the section that starts at {pretty_time}? Enter seconds or m:ss. Leave blank to use the slideshow clip length.', allow_blank = True, min_char_width = 24, title = 'Tag mark length' )
+                
+            except HydrusExceptions.CancelledException:
+                
+                return
+                
+            
+            if length_text.strip() != '':
+                
+                length_s = ClientSlideshowStartPoints.ParseSingleDurationS( length_text )
+                
+                if length_s is None:
+                    
+                    ClientGUIDialogsMessage.ShowWarning( self, 'Could not parse that length! Use seconds (90) or minutes:seconds (1:30).' )
+                    
+                    return
+                    
+                
+                length_ms = length_s * 1000
+                
             
         
         note_name = CG.client_controller.new_options.GetString( 'slideshow_tag_marks_note_name' )
@@ -4744,7 +4749,6 @@ class CanvasMediaListBrowser( CanvasMediaListNavigable ):
                 
             
         
-        
         if len( new_tags ) > 0:
             
             tag_content_updates = [ ClientContentUpdates.ContentUpdate( HC.CONTENT_TYPE_MAPPINGS, HC.CONTENT_UPDATE_ADD, ( tag, { hash } ) ) for tag in new_tags ]
@@ -4756,7 +4760,14 @@ class CanvasMediaListBrowser( CanvasMediaListNavigable ):
         
         job_status = ClientThreading.JobStatus()
         
-        status_text = f'Tag marked {pretty_time} [{", ".join( tags )}]'
+        if len( tags ) == 0:
+            
+            status_text = f'Tag marked {pretty_time} (no tags yet, so slideshows ignore it until you add some)'
+            
+        else:
+            
+            status_text = f'Tag marked {pretty_time} [{", ".join( tags )}]'
+            
         
         if len( new_tags ) > 0:
             
@@ -5080,6 +5091,10 @@ class CanvasMediaListBrowser( CanvasMediaListNavigable ):
                 
                 self._TagMarkCurrentMediaPosition()
                 
+            elif action == CAC.SIMPLE_QUICK_TAG_MARK_CURRENT_MEDIA_POSITION:
+                
+                self._TagMarkCurrentMediaPosition( quick = True )
+                
             elif action in ( CAC.SIMPLE_SET_THISWINDOW_SLIDESHOW_START_PLAY_LENGTH, CAC.SIMPLE_SET_THISWINDOW_SLIDESHOW_RANDOM_START_MIN_DURATION, CAC.SIMPLE_SET_THISWINDOW_SLIDESHOW_BOOKMARK_START_MODE, CAC.SIMPLE_SET_THISWINDOW_SLIDESHOW_TAG_MARK_START_MODE ):
                 
                 self._SetSlideshowStartSetting( action, command.GetSimpleData() )
@@ -5310,6 +5325,7 @@ class CanvasMediaListBrowser( CanvasMediaListNavigable ):
                 
                 ClientGUIMenus.AppendMenuItem( menu, 'bookmark current video position', 'Add the current playback position of this video/animation to its bookmarks note, for slideshow start points.', self.ProcessApplicationCommand, CAC.ApplicationCommand.STATICCreateSimpleCommand( CAC.SIMPLE_BOOKMARK_CURRENT_MEDIA_POSITION ) )
                 ClientGUIMenus.AppendMenuItem( menu, 'tag mark current video position' + '\u2026', 'Add a tag mark at the current playback position, asking for its tags. A slideshow with tag marks on will start at it when one of its tags is in the search.', self.ProcessApplicationCommand, CAC.ApplicationCommand.STATICCreateSimpleCommand( CAC.SIMPLE_TAG_MARK_CURRENT_MEDIA_POSITION ) )
+                ClientGUIMenus.AppendMenuItem( menu, 'quick tag mark current video position', 'Add a tag mark at the current playback position right now, with no tags and no questions. Tag it later in manage notes; slideshows ignore a tag mark until it has tags.', self.ProcessApplicationCommand, CAC.ApplicationCommand.STATICCreateSimpleCommand( CAC.SIMPLE_QUICK_TAG_MARK_CURRENT_MEDIA_POSITION ) )
                 
             
             CGC.core().PopupMenu( self, menu )
